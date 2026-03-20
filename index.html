@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Notas Fiscais - ICMS & IPI</title>
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --text-color: #ffffff;
+            --accent-color: #ffd89b;
+            --bg-gradient: linear-gradient(to right, #19547b, #ffd89b);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            color: var(--text-color);
+            transition: background 0.5s ease;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 24px;
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+            padding: 40px;
+            position: relative;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 300;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        /* Skin Selector */
+        .skin-selector {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .skin-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .skin-dot:hover { transform: scale(1.2); }
+        .skin-dot.active { border-color: white; }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+            padding: 25px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        input[type="file"], select {
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            outline: none;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        input[type="file"]:hover, select:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        select option {
+            background: #243B55;
+            color: white;
+        }
+
+        /* Loading Spinner */
+        #loadingOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .spinner-container {
+            background: var(--glass-bg);
+            padding: 40px;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+            box-shadow: var(--glass-shadow);
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top: 5px solid var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        #progressText { font-size: 1.5rem; font-weight: bold; }
+
+        /* Content Sections (Implicit) */
+        .content-section {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+            display: none;
+        }
+
+        .content-section.visible {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .table-wrapper {
+            margin-bottom: 40px;
+            overflow-x: auto;
+            border-radius: 15px;
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.1);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+        }
+
+        tr:hover { background: rgba(255, 255, 255, 0.05); }
+
+        .totals {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 30px;
+            padding: 25px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .total-item { text-align: center; }
+        .total-label { font-size: 0.9rem; opacity: 0.8; margin-bottom: 5px; display: block; }
+        .total-value { font-size: 1.8rem; font-weight: bold; color: var(--accent-color); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="loadingOverlay">
+        <div class="spinner-container">
+            <div class="spinner"></div>
+            <div id="progressText">0%</div>
+            <p style="margin-top: 10px; opacity: 0.8;">Processando Notas...</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="skin-selector" title="Mudar Tema">
+            <div class="skin-dot active" style="background: linear-gradient(to right, #19547b, #ffd89b);" onclick="setSkin(0)"></div>
+            <div class="skin-dot" style="background: linear-gradient(to right, #243B55, #141E30);" onclick="setSkin(1)"></div>
+            <div class="skin-dot" style="background: linear-gradient(to right, #6a11cb, #2575fc);" onclick="setSkin(2)"></div>
+            <div class="skin-dot" style="background: linear-gradient(to right, #ff7e5f, #feb47b);" onclick="setSkin(3)"></div>
+        </div>
+
+        <h1>Gestor de Notas Fiscais</h1>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Importar Notas (XML)</label>
+                <input type="file" id="fileInput" multiple accept=".xml">
+            </div>
+            <div class="control-group">
+                <label>Filtrar por CFOP</label>
+                <select id="cfopFilter">
+                    <option value="all">Todos os CFOPs</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="mainContent" class="content-section">
+            <div class="table-wrapper">
+                <h2 style="padding: 20px; font-weight: 300;">Quadro ICMS</h2>
+                <table id="icmsTable">
+                    <thead>
+                        <tr>
+                            <th>Nº Nota</th>
+                            <th>CFOP</th>
+                            <th>Cód. Produto</th>
+                            <th>Vlr Contábil</th>
+                            <th>Base ICMS</th>
+                            <th>Alíq. ICMS</th>
+                            <th>Vlr ICMS</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="table-wrapper">
+                <h2 style="padding: 20px; font-weight: 300;">Quadro IPI</h2>
+                <table id="ipiTable">
+                    <thead>
+                        <tr>
+                            <th>Nº Nota</th>
+                            <th>CFOP</th>
+                            <th>Cód. Produto</th>
+                            <th>Vlr Contábil</th>
+                            <th>Base IPI</th>
+                            <th>Alíq. IPI</th>
+                            <th>Vlr IPI</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="totals">
+                <div class="total-item">
+                    <span class="total-label">Total ICMS</span>
+                    <span id="totalIcms" class="total-value">R$ 0,00</span>
+                </div>
+                <div class="total-item">
+                    <span class="total-label">Total IPI</span>
+                    <span id="totalIpi" class="total-value">R$ 0,00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const skins = [
+            { grad: 'linear-gradient(to right, #19547b, #ffd89b)', accent: '#ffd89b' },
+            { grad: 'linear-gradient(to right, #243B55, #141E30)', accent: '#4facfe' },
+            { grad: 'linear-gradient(to right, #6a11cb, #2575fc)', accent: '#a18cd1' },
+            { grad: 'linear-gradient(to right, #ff7e5f, #feb47b)', accent: '#ffffff' }
+        ];
+
+        function setSkin(index) {
+            const skin = skins[index];
+            document.body.style.background = skin.grad;
+            document.documentElement.style.setProperty('--accent-color', skin.accent);
+            document.querySelectorAll('.skin-dot').forEach((dot, i) => {
+                dot.classList.toggle('active', i === index);
+            });
+        }
+
+        let allData = [];
+        const fileInput = document.getElementById('fileInput');
+        const cfopFilter = document.getElementById('cfopFilter');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const progressText = document.getElementById('progressText');
+        const mainContent = document.getElementById('mainContent');
+
+        fileInput.addEventListener('change', handleFiles);
+        cfopFilter.addEventListener('change', renderTables);
+
+        async function handleFiles(event) {
+            const files = event.target.files;
+            if (files.length === 0) return;
+
+            allData = [];
+            const cfops = new Set();
+            
+            // Show loading
+            loadingOverlay.style.display = 'flex';
+            mainContent.classList.remove('visible');
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const text = await file.text();
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(text, "text/xml");
+                
+                const nNF = xmlDoc.getElementsByTagName('nNF')[0]?.textContent || 'N/A';
+                const items = xmlDoc.getElementsByTagName('det');
+
+                for (let item of items) {
+                    const prod = item.getElementsByTagName('prod')[0];
+                    const imposto = item.getElementsByTagName('imposto')[0];
+                    const cfop = prod.getElementsByTagName('CFOP')[0]?.textContent;
+                    cfops.add(cfop);
+
+                    // ICMS
+                    let vBC_ICMS = 0, pICMS = 0, vICMS = 0;
+                    const icmsNode = imposto.getElementsByTagName('ICMS')[0];
+                    if (icmsNode) {
+                        const detail = icmsNode.firstElementChild;
+                        vBC_ICMS = parseFloat(detail.getElementsByTagName('vBC')[0]?.textContent || 0);
+                        pICMS = parseFloat(detail.getElementsByTagName('pICMS')[0]?.textContent || 0);
+                        vICMS = parseFloat(detail.getElementsByTagName('vICMS')[0]?.textContent || 0);
+                    }
+
+                    // IPI
+                    let vBC_IPI = 0, pIPI = 0, vIPI = 0;
+                    const ipiNode = imposto.getElementsByTagName('IPI')[0];
+                    if (ipiNode) {
+                        const detail = ipiNode.getElementsByTagName('IPITrib')[0];
+                        if (detail) {
+                            vBC_IPI = parseFloat(detail.getElementsByTagName('vBC')[0]?.textContent || 0);
+                            pIPI = parseFloat(detail.getElementsByTagName('pIPI')[0]?.textContent || 0);
+                            vIPI = parseFloat(detail.getElementsByTagName('vIPI')[0]?.textContent || 0);
+                        }
+                    }
+
+                    allData.push({
+                        nNF, cfop, 
+                        cProd: prod.getElementsByTagName('cProd')[0]?.textContent,
+                        vProd: parseFloat(prod.getElementsByTagName('vProd')[0]?.textContent || 0),
+                        vBC_ICMS, pICMS, vICMS,
+                        vBC_IPI, pIPI, vIPI
+                    });
+                }
+
+                // Update progress
+                const percent = Math.round(((i + 1) / files.length) * 100);
+                progressText.textContent = `${percent}%`;
+                
+                // Small delay to show animation if fast
+                if (files.length < 10) await new Promise(r => setTimeout(r, 50));
+            }
+
+            updateCfopFilter(cfops);
+            renderTables();
+
+            // Hide loading and show content with fade
+            setTimeout(() => {
+                loadingOverlay.style.display = 'none';
+                mainContent.classList.add('visible');
+            }, 500);
+        }
+
+        function updateCfopFilter(cfops) {
+            cfopFilter.innerHTML = '<option value="all">Todos os CFOPs</option>';
+            Array.from(cfops).sort().forEach(cfop => {
+                const opt = document.createElement('option');
+                opt.value = cfop;
+                opt.textContent = cfop;
+                cfopFilter.appendChild(opt);
+            });
+        }
+
+        function formatCurrency(value) {
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function renderTables() {
+            const filterValue = cfopFilter.value;
+            const icmsBody = document.querySelector('#icmsTable tbody');
+            const ipiBody = document.querySelector('#ipiTable tbody');
+            
+            icmsBody.innerHTML = '';
+            ipiBody.innerHTML = '';
+
+            let totalIcms = 0;
+            let totalIpi = 0;
+
+            const filteredData = filterValue === 'all' 
+                ? allData 
+                : allData.filter(d => d.cfop === filterValue);
+
+            filteredData.forEach(d => {
+                icmsBody.innerHTML += `<tr>
+                    <td>${d.nNF}</td>
+                    <td>${d.cfop}</td>
+                    <td>${d.cProd}</td>
+                    <td>${formatCurrency(d.vProd)}</td>
+                    <td>${formatCurrency(d.vBC_ICMS)}</td>
+                    <td>${d.pICMS}%</td>
+                    <td>${formatCurrency(d.vICMS)}</td>
+                </tr>`;
+                totalIcms += d.vICMS;
+
+                ipiBody.innerHTML += `<tr>
+                    <td>${d.nNF}</td>
+                    <td>${d.cfop}</td>
+                    <td>${d.cProd}</td>
+                    <td>${formatCurrency(d.vProd)}</td>
+                    <td>${formatCurrency(d.vBC_IPI)}</td>
+                    <td>${d.pIPI}%</td>
+                    <td>${formatCurrency(d.vIPI)}</td>
+                </tr>`;
+                totalIpi += d.vIPI;
+            });
+
+            document.getElementById('totalIcms').textContent = formatCurrency(totalIcms);
+            document.getElementById('totalIpi').textContent = formatCurrency(totalIpi);
+        }
+    </script>
+</body>
+</html>
